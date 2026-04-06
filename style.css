@@ -1,0 +1,84 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
+.container {
+  background: #fff;
+  border-radius: 16px;
+  padding: 30px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  text-align: center;
+}
+
+h1 {
+  color: #333;
+  margin-bottom: 20px;
+  font-size: 2rem;
+}
+
+.status {
+  font-size: 1.2rem;
+  margin-bottom: 20px;
+  padding: 10px 20px;
+  background: #f0f0f0;
+  border-radius: 8px;
+  display: inline-block;
+  min-width: 200px;
+}
+
+.status.winner {
+  background: #4caf50;
+  color: #fff;
+  font-weight: bold;
+  animation: pulse 1s infinite;
+}
+
+.status.draw {
+  background: #ff9800;
+  color: #fff;
+}
+
+@keyframes pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+
+#board {
+  display: block;
+  margin: 0 auto 20px;
+  cursor: pointer;
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+#restart {
+  background: #667eea;
+  color: #fff;
+  border: none;
+  padding: 12px 30px;
+  font-size: 1rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.3s, transform 0.2s;
+}
+
+#restart:hover {
+  background: #764ba2;
+  transform: translateY(-2px);
+}
+
+#restart:active {
+  transform: translateY(0);
+}

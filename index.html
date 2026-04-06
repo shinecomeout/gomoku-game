@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>五子棋 Gomoku</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .container {
+      background: #fff;
+      border-radius: 16px;
+      padding: 30px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      text-align: center;
+    }
+
+    h1 {
+      color: #333;
+      margin-bottom: 20px;
+      font-size: 2rem;
+    }
+
+    .status {
+      font-size: 1.2rem;
+      margin-bottom: 20px;
+      padding: 10px 20px;
+      background: #f0f0f0;
+      border-radius: 8px;
+      display: inline-block;
+      min-width: 200px;
+    }
+
+    .status.winner {
+      background: #4caf50;
+      color: #fff;
+      font-weight: bold;
+      animation: pulse 1s infinite;
+    }
+
+    .status.draw {
+      background: #ff9800;
+      color: #fff;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    #board {
+      display: block;
+      margin: 0 auto 20px;
+      cursor: pointer;
+      border-radius: 4px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    }
+
+    #restart {
+      background: #667eea;
+      color: #fff;
+      border: none;
+      padding: 12px 30px;
+      font-size: 1rem;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.3s, transform 0.2s;
+    }
+
+    #restart:hover {
+      background: #764ba2;
+      transform: translateY(-2px);
+    }
+
+    #restart:active {
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>五子棋</h1>
+    <div id="status" class="status">当前回合：黑方</div>
+    <canvas id="board"></canvas>
+    <button id="restart">重新开始</button>
+  </div>
+
+  <script>
+    // ==================== 游戏常量 ====================
+    const BOARD_SIZE = 15;
+    const EMPTY = 0;
+    const BLACK = 1;
+    const WHITE = 2;
+
+    const DIRECTIONS = [
+      { dx: 1, dy: 0 },
+      { dx: 0, dy: 1 },
+      { dx: 1, dy: 1 },
+      { dx: 1, dy: -1 }
+    ];
+
+    // ==================== 游戏逻辑类 ====================
+    class GomokuGame {
+      constructor() {
+        this.reset();
+      }
+
+      reset() {
+        this.board = Array.from({ length: BOARD_SIZE }, () =>
+          Array(BOARD_SIZE).fill(EMPTY)
+        );
+        this.currentPlayer = BLACK;
+        this.gameOver = false;
+        this.winner = null;
+        this.winningCells = [];
+      }
+
+      getCell(x, y) {
+        if (x < 0 || x >= BOARD_SIZE || y < 0 || y >= BOARD_SIZE) {
+          return null;
+        }
+        return this.board[y][x];
+      }
+
+      placeStone(x, y) {
+        if (this.gameOver || x < 0 || x >= BOARD_SIZE || y < 0 || y >= BOARD_SIZE) {
+          return false;
+        }
+        if (this.board[y][x] !== EMPTY) {
+          return false;
+        }
+
+        this.board[y][x] = this.currentPlayer;
+
+        if (this.checkWin(x, y)) {
+          this.gameOver = true;
+          this.winner = this.currentPlayer;
+        } else {
+          this.currentPlayer = this.currentPlayer === BLACK ? WHITE : BLACK;
+        }
+
+        return true;
+      }
+
+      checkWin(x, y) {
+        const player = this.board[y][x];
+
+        for (const { dx, dy } of DIRECTIONS) {
+          let count = 1;
+          const cells = [{ x, y }];
+
+          let nx = x + dx;
+          let ny = y + dy;
+          while (nx >= 0 && nx < BOARD_SIZE && ny >= 0 && ny < BOARD_SIZE && this.board[ny][nx] === player) {
+            count++;
+            cells.push({ x: nx, y: ny });
+            nx += dx;
+            ny += dy;
+          }
+
+          nx = x - dx;
+          ny = y - dy;
+          while (nx >= 0 && nx < BOARD_SIZE && ny >= 0 && ny < BOARD_SIZE && this.board[ny][nx] === player) {
+            count++;
+            cells.push({ x: nx, y: ny });
+            nx -= dx;
+            ny -= dy;
+          }
+
+          if (count >= 5) {
+            this.winningCells = cells;
+            return true;
+          }
+        }
+
+        return false;
+      }
+
+      isFull() {
+        for (let y = 0; y < BOARD_SIZE; y++) {
+          for (let x = 0; x < BOARD_SIZE; x++) {
+            if (this.board[y][x] === EMPTY) {
+              return false;
+            }
+          }
+        }
+        return true;
+      }
+    }
+
+    // ==================== 棋盘渲染类 ====================
+    class BoardRenderer {
+      constructor(canvas) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d');
+        this.cellSize = 36;
+        this.stoneRadius = 15;
+        this.padding = 30;
+
+        const size = BOARD_SIZE * this.cellSize + this.padding * 2;
+        this.canvas.width = size;
+        this.canvas.height = size;
+
+        this.starPoints = this.calculateStarPoints();
+      }
+
+      calculateStarPoints() {
+        const positions = [3, 7, 11];
+        const points = [];
+        for (const x of positions) {
+          for (const y of positions) {
+            points.push({ x, y });
+          }
+        }
+        return points;
+      }
+
+      clear() {
+        const { ctx, canvas } = this;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+
+      drawBoard() {
+        const { ctx, cellSize, padding } = this;
+
+        ctx.fillStyle = '#DEB887';
+        ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 1;
+
+        for (let i = 0; i < BOARD_SIZE; i++) {
+          const pos = padding + i * cellSize;
+
+          ctx.beginPath();
+          ctx.moveTo(pos, padding);
+          ctx.lineTo(pos, padding + (BOARD_SIZE - 1) * cellSize);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(padding, pos);
+          ctx.lineTo(padding + (BOARD_SIZE - 1) * cellSize, pos);
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = '#000';
+        for (const { x, y } of this.starPoints) {
+          ctx.beginPath();
+          ctx.arc(
+            padding + x * cellSize,
+            padding + y * cellSize,
+            4,
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
+        }
+      }
+
+      drawStone(x, y, player, isWinning = false) {
+        const { ctx, cellSize, stoneRadius, padding } = this;
+        const cx = padding + x * cellSize;
+        const cy = padding + y * cellSize;
+
+        ctx.beginPath();
+        ctx.arc(cx + 2, cy + 2, stoneRadius, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, stoneRadius, 0, Math.PI * 2);
+        if (player === BLACK) {
+          ctx.fillStyle = '#000';
+        } else {
+          ctx.fillStyle = '#fff';
+          ctx.strokeStyle = '#000';
+          ctx.lineWidth = 1;
+        }
+        ctx.fill();
+        if (player === WHITE) {
+          ctx.stroke();
+        }
+
+        if (isWinning) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, stoneRadius + 3, 0, Math.PI * 2);
+          ctx.strokeStyle = '#0f0';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        }
+      }
+
+      render(game) {
+        this.clear();
+        this.drawBoard();
+
+        const winningSet = new Set(
+          game.winningCells.map(({ x, y }) => `${x},${y}`)
+        );
+
+        for (let y = 0; y < BOARD_SIZE; y++) {
+          for (let x = 0; x < BOARD_SIZE; x++) {
+            const cell = game.getCell(x, y);
+            if (cell !== null) {
+              const isWinning = winningSet.has(`${x},${y}`);
+              this.drawStone(x, y, cell, isWinning);
+            }
+          }
+        }
+      }
+
+      getBoardPosition(clientX, clientY) {
+        const rect = this.canvas.getBoundingClientRect();
+        const x = clientX - rect.left - this.padding;
+        const y = clientY - rect.top - this.padding;
+
+        const cellX = Math.round(x / this.cellSize);
+        const cellY = Math.round(y / this.cellSize);
+
+        if (cellX >= 0 && cellX < BOARD_SIZE && cellY >= 0 && cellY < BOARD_SIZE) {
+          return { x: cellX, y: cellY };
+        }
+        return null;
+      }
+    }
+
+    // ==================== UI 控制器 ====================
+    class GameUI {
+      constructor(game, boardRenderer) {
+        this.game = game;
+        this.boardRenderer = boardRenderer;
+
+        this.statusElement = document.getElementById('status');
+        this.restartButton = document.getElementById('restart');
+
+        this.bindEvents();
+      }
+
+      bindEvents() {
+        const { canvas } = this.boardRenderer;
+
+        canvas.addEventListener('click', (e) => {
+          if (this.game.gameOver) return;
+
+          const pos = this.boardRenderer.getBoardPosition(e.clientX, e.clientY);
+          if (!pos) return;
+
+          const { x, y } = pos;
+          const success = this.game.placeStone(x, y);
+
+          if (success) {
+            this.boardRenderer.render(this.game);
+            this.updateStatus();
+          }
+        });
+
+        this.restartButton.addEventListener('click', () => {
+          this.game.reset();
+          this.boardRenderer.render(this.game);
+          this.updateStatus();
+        });
+      }
+
+      updateStatus() {
+        if (this.game.gameOver) {
+          const winner = this.game.winner === BLACK ? '黑方' : '白方';
+          this.statusElement.textContent = `游戏结束！${winner}获胜！`;
+          this.statusElement.className = 'status winner';
+        } else if (this.game.isFull()) {
+          this.statusElement.textContent = '游戏结束！平局！';
+          this.statusElement.className = 'status draw';
+        } else {
+          const player = this.game.currentPlayer === BLACK ? '黑方' : '白方';
+          this.statusElement.textContent = `当前回合：${player}`;
+          this.statusElement.className = 'status';
+        }
+      }
+
+      initialRender() {
+        this.boardRenderer.render(this.game);
+        this.updateStatus();
+      }
+    }
+
+    // ==================== 初始化 ====================
+    function init() {
+      const canvas = document.getElementById('board');
+      const game = new GomokuGame();
+      const boardRenderer = new BoardRenderer(canvas);
+      const ui = new GameUI(game, boardRenderer);
+
+      ui.initialRender();
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
